@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>地球守護隊 🌍</title>
+<style>
+  :root{--ink:#1d2b53;--yellow:#ffd85e;--red:#ff5a5f;--green:#4cd07d}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#03040b;font-family:system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none}
+  canvas{display:block;touch-action:none}
+  .panel{background:#fff;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink)}
+
+  #hud{position:fixed;top:12px;left:12px;padding:10px 14px;display:grid;grid-template-columns:auto 170px auto;gap:6px 10px;align-items:center;font-weight:800}
+  .bar{height:16px;border:3px solid var(--ink);border-radius:10px;background:#eee;overflow:hidden}
+  .bar>i{display:block;height:100%;width:100%;transition:width .2s,background .5s}
+  #face{font-size:28px;line-height:1}
+  #stats{grid-column:1/-1;display:flex;gap:14px;font-size:15px}
+
+  #findBtn{position:fixed;top:12px;right:72px;padding:10px 14px;font-weight:800;font-size:16px;cursor:pointer;background:var(--yellow)}
+  #findBtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+  #findBtn.alert{animation:wiggle .5s infinite}
+  #muteBtn{position:fixed;top:68px;right:12px;padding:6px 12px;font-size:18px;cursor:pointer}
+  #muteBtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+  #lvBar{background:linear-gradient(90deg,#ffb030,#ff5a1a)}
+  #timer{position:fixed;top:12px;left:50%;transform:translateX(-50%);padding:6px 18px;font-weight:900;font-size:15px;text-align:center;line-height:1.15}
+  #timer b{display:block;font-size:26px;font-variant-numeric:tabular-nums;letter-spacing:1px}
+  #comboTxt{transition:color .2s}
+  #comboTxt.hot{color:#ff5a1a}
+  .comboPop{position:fixed;left:50%;top:34%;font-size:44px;font-weight:900;color:#ffd85e;-webkit-text-stroke:2px #1d2b53;paint-order:stroke fill;pointer-events:none;white-space:nowrap;text-align:center;animation:combo 1.2s ease-out forwards}
+  .comboPop small{display:block;font-size:24px;color:#7dffa8}
+  .comboPop.broken{color:#ff8a8d;font-size:30px}
+  @keyframes combo{0%{opacity:0;transform:translate(-50%,0) scale(.4)}15%{opacity:1;transform:translate(-50%,0) scale(1.2)}30%{transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-50px) scale(1)}}
+  @media (max-width:760px){#timer{top:auto;bottom:150px;left:12px;transform:none}}
+  #lvTxt.up{animation:pop .6s}
+  @keyframes pop{40%{transform:scale(1.6);color:#ff5a1a}}
+
+  #news{position:fixed;top:78px;left:50%;transform:translateX(-50%) translateY(-10px);padding:8px 16px;font-weight:800;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+  #news.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  #lockInfo{position:fixed;bottom:138px;left:50%;transform:translateX(-50%) scale(.9);padding:7px 16px;font-weight:800;background:var(--yellow);opacity:0;transition:.2s;pointer-events:none;white-space:nowrap}
+  #lockInfo.show{opacity:1;transform:translateX(-50%) scale(1)}
+
+  #tools{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:10px;padding:10px;max-width:96vw}
+  .tool{position:relative;width:92px;padding:6px 4px 8px;border:3px solid var(--ink);border-radius:14px;background:#f4f7ff;cursor:grab;text-align:center;font-weight:800;box-shadow:0 4px 0 var(--ink);transition:transform .1s,opacity .2s;touch-action:none}
+  .tool .e{font-size:32px;line-height:1.1;display:block;pointer-events:none}
+  .tool .n{font-size:14px;display:block;pointer-events:none}
+  .tool .c{font-size:12px;opacity:.75;pointer-events:none}
+  .tool .k{position:absolute;top:2px;left:6px;font-size:11px;opacity:.5}
+  .tool:hover{transform:translateY(-3px)}
+  .tool.sel{background:var(--yellow);transform:translateY(-8px)}
+  .tool.hint{background:#b9f6ca;transform:translateY(-8px);animation:glow .7s infinite alternate}
+  .tool.dim{opacity:.4}
+  .tool.poor .c{color:var(--red);opacity:1}
+  #tip{position:fixed;bottom:122px;left:50%;transform:translateX(-50%);color:#9fb3d9;font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none}
+  @media (max-width:640px){#tools{gap:5px;padding:6px}.tool{width:56px;padding:4px 2px 6px}.tool .n{font-size:11px}.tool .c{font-size:10px}}
+  @media (max-width:520px){.tool .e{font-size:24px}.tool .k{display:none}#hud{grid-template-columns:auto 110px auto}#tip{display:none}}
+
+  #cursor{position:fixed;font-size:34px;pointer-events:none;transform:translate(-50%,-60%);display:none}
+  #ghost{position:fixed;width:66px;height:66px;border-radius:50%;background:#fff;border:4px solid var(--ink);display:none;align-items:center;justify-content:center;font-size:38px;pointer-events:none;transform:translate(-50%,-50%) scale(1.05);box-shadow:0 6px 16px rgba(0,0,0,.5);transition:border-color .15s,transform .15s}
+  #ghost.ok{border-color:var(--green);transform:translate(-50%,-50%) scale(1.25)}
+  #ghost.bad{border-color:var(--red)}
+
+  #danger{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle,transparent 50%,rgba(255,40,40,.55));opacity:0;transition:opacity .4s}
+
+  .float{position:fixed;font-weight:900;font-size:20px;pointer-events:none;-webkit-text-stroke:1px var(--ink);paint-order:stroke fill;animation:rise 1.1s ease-out forwards;white-space:nowrap}
+  @keyframes rise{from{opacity:1;transform:translate(-50%,0) scale(.6)}20%{transform:translate(-50%,-10px) scale(1.15)}to{opacity:0;transform:translate(-50%,-60px) scale(1)}}
+  @keyframes wiggle{0%,100%{rotate:0deg}25%{rotate:-4deg}75%{rotate:4deg}}
+  @keyframes glow{from{box-shadow:0 4px 0 var(--ink),0 0 0 0 rgba(76,208,125,.9)}to{box-shadow:0 4px 0 var(--ink),0 0 0 8px rgba(76,208,125,0)}}
+
+  .ovl{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(3,4,11,.6)}
+  .ovl .panel{max-width:460px;margin:16px;padding:22px 26px;text-align:center}
+  .ovl h1{margin:0 0 8px;font-size:30px}
+  .ovl p{margin:6px 0;line-height:1.55;text-align:left}
+  .ovl table{margin:10px auto;border-collapse:collapse;font-weight:700}
+  .ovl td{padding:3px 8px;text-align:left}
+  .ovl button{margin-top:12px;font-size:20px;font-weight:900;padding:10px 28px;border:3px solid var(--ink);border-radius:16px;background:#22b35e;color:#fff;letter-spacing:3px;text-shadow:0 2px 0 rgba(0,0,0,.22);font-family:inherit;cursor:pointer;box-shadow:0 5px 0 var(--ink)}
+  .ovl button:hover{background:#1fa456}
+  .ovl button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+  .ovl button.alt{background:var(--yellow);color:var(--ink);text-shadow:none}
+  .ovl button.alt:hover{background:#ffcd38}
+  #pause .panel{min-width:300px}
+  #pause .btns{display:flex;flex-direction:column;align-items:center;gap:4px}
+  #pause .btns button{min-width:220px}
+  #pause .row{display:flex;gap:10px;justify-content:center;margin-top:6px}
+  #pause .row button{min-width:0;font-size:16px;padding:8px 14px;letter-spacing:0}
+  #pauseBtn{position:fixed;top:12px;right:12px;width:50px;height:47px;padding:0;font-size:20px;cursor:pointer;background:#fff}
+  #pauseBtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+  .hidden{display:none!important}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+
+<div id="danger"></div>
+<div id="hud" class="panel">
+  <span>🌍</span><div class="bar"><i id="hpBar"></i></div><span id="face">😊</span>
+  <span>⚡</span><div class="bar"><i id="enBar" style="background:var(--yellow)"></i></div><span id="enTxt">100</span>
+  <span>🔥</span><div class="bar"><i id="lvBar" style="width:0%"></i></div><span id="lvTxt">Lv.1</span>
+  <div id="stats"><span id="comboTxt">🔥 連擊 0</span><span id="scoreTxt">⭐ 0</span><span id="greenTxt">🌳 0</span></div>
+</div>
+<button id="findBtn" class="panel">🔍 找問題 (0)</button>
+<button id="muteBtn" class="panel" title="音效開關（M）">🔊</button>
+<button id="pauseBtn" class="panel" title="暫停（Esc）">⏸️</button>
+<div id="pause" class="ovl hidden">
+  <div class="panel">
+    <h1>⏸️ 暫停中</h1>
+    <p id="pauseInfo" style="text-align:center"></p>
+    <div class="btns">
+      <button id="resumeBtn">▶️ 繼續（Esc）</button>
+      <button id="restartBtn" class="alt">🔄 重新開始</button>
+      <button id="homeBtn" class="alt">🏠 回到主畫面</button>
+    </div>
+    <div class="row">
+      <button id="pSfx" class="alt">🔊 音效</button>
+    </div>
+  </div>
+</div>
+<div id="timer" class="panel">⏱️ 本局時間<b id="timerTxt">00:00</b></div>
+<div id="news" class="panel"></div>
+<div id="lockInfo" class="panel"></div>
+<div id="tip">把工具拖到破壞上放開 ／ 點破壞鎖定後按工具</div>
+<div id="tools" class="panel"></div>
+<div id="cursor"></div>
+<div id="ghost"></div>
+
+<div id="overlay" class="ovl">
+  <div class="panel" id="card">
+    <h1>🌍 地球守護隊</h1>
+    <p>世界各地每天都有人在製造垃圾和污染，地球的健康會一直往下掉，快去解決它們！</p>
+    <table>
+      <tr><td>🗑️ 垃圾山（棕色、蒼蠅亂飛）</td><td>→ ♻️ 回收車</td></tr>
+      <tr><td>🛢️ 海洋污染（黑色油污）</td><td>→ 🚢 清海船</td></tr>
+      <tr><td>🏭 黑煙工廠（高高的黑煙）</td><td>→ ☀️ 綠能改造</td></tr>
+      <tr><td>🔥 砍伐焚林（橘紅色火焰）</td><td>→ 🌳 種樹</td></tr>
+      <tr><td>🧊 冰川融化（藍白冰塊、北極熊）</td><td>→ 🚲 低碳出行</td></tr>
+      <tr><td>🧪 化學污水（螢光綠水池、冒泡）</td><td>→ 💧 污水處理</td></tr>
+    </table>
+    <p>🖐️ <b>拖曳</b>：把下方的工具直接拖到破壞上放開。<br>
+       🎯 <b>鎖定</b>：點一下破壞，再按下方工具就會立刻解決，而且會自動鎖定下一個！<br>
+       🌱 沒鎖定時點 🌳，可以在任何空地上種樹，幫地球回血。<br>
+       🔥 <b>連擊獎勵</b>：連續用對工具，連擊越多補的 ⚡ 越多（最多 +30），用錯就歸零！<br>
+       ⏱️ 每撐過 30 秒難度就升一級：破壞冒得更快、扣血更兇，之後還會一次冒出好幾個！<br>
+       ⌨️ 1–6 用工具、空白鍵找最嚴重的問題、<b>Esc 暫停</b>、M 開關音效。</p>
+    <button id="startBtn">開始守護！</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { feature } from 'https://cdn.jsdelivr.net/npm/topojson-client@3/+esm';
+
+const $ = id => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+/* ================= 遊戲設定 ================= */
+const TOOLS = {
+  recycle: { key: '1', emoji: '♻️', name: '回收車', cost: 15 },
+  boat:    { key: '2', emoji: '🚢', name: '清海船', cost: 20 },
+  solar:   { key: '3', emoji: '☀️', name: '綠能改造', cost: 30 },
+  tree:    { key: '4', emoji: '🌳', name: '種樹', cost: 10 },
+  bike:    { key: '5', emoji: '🚲', name: '低碳出行', cost: 25 },
+  water:   { key: '6', emoji: '💧', name: '污水處理', cost: 20 },
+};
+const PROBLEMS = {
+  trash:    { emoji: '🗑️', name: '垃圾山',   color: '#8d5a3b', ring: 0xc8834f, drain: 0.35, tool: 'recycle', news: n => `🗑️ ${n}的垃圾堆成了小山，蒼蠅到處飛！` },
+  ocean:    { emoji: '🛢️', name: '海洋污染', color: '#6a1b9a', ring: 0xb04df0, drain: 0.45, tool: 'boat',    news: n => `🛢️ ${n}出現一大片油污和塑膠！` },
+  factory:  { emoji: '🏭', name: '黑煙工廠', color: '#37474f', ring: 0x9aa5ab, drain: 0.60, tool: 'solar',   news: n => `🏭 ${n}的工廠冒出滾滾黑煙！` },
+  deforest: { emoji: '🔥', name: '砍伐焚林', color: '#e65100', ring: 0xff7a1a, drain: 0.45, tool: 'tree',    news: n => `🔥 ${n}的森林被砍伐焚燒！` },
+  glacier:  { emoji: '🧊', name: '冰川融化', color: '#0277bd', ring: 0x4fc3f7, drain: 0.50, tool: 'bike',    news: n => `🧊 ${n}的冰川正在快速融化！` },
+  toxic:    { emoji: '🧪', name: '化學污水', color: '#33691e', ring: 0x9cff3c, drain: 0.50, tool: 'water',   news: n => `🧪 ${n}被排入有毒的化學污水！` },
+};
+const LEVEL_LEN = 30;        // 每幾秒升一級
+const fmtTime = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+// 難度曲線：等級越高，生成越快、扣血越多、一次生成越多
+const spawnInterval = lv => Math.max(0.7, 4.6 * Math.pow(0.86, lv - 1));
+const drainMul = lv => 1 + (lv - 1) * 0.12;
+const multiSpawnChance = lv => Math.min(0.6, Math.max(0, (lv - 3) * 0.15));
+
+/* ================= 音效（Web Audio 即時合成，不需要音檔） ================= */
+const Sound = (() => {
+  let ac = null, master = null, noiseBuf = null;
+  let muted = false;
+  function init() {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      master = ac.createGain(); master.gain.value = 0.5; master.connect(ac.destination);
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ac.state === 'suspended') ac.resume();
+  }
+  function tone(freq, start, dur, type = 'sine', vol = 0.25, slideTo = null) {
+    const t0 = ac.currentTime + start;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(master);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+  function noise(start, dur, vol, freq) {
+    const t0 = ac.currentTime + start;
+    const src = ac.createBufferSource(); src.buffer = noiseBuf;
+    const f = ac.createBiquadFilter(); f.type = 'bandpass';
+    f.frequency.setValueAtTime(freq, t0); f.frequency.exponentialRampToValueAtTime(freq * 3, t0 + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(f).connect(g).connect(master);
+    src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.02);
+  }
+  const fx = {
+    start()   { [262, 330, 392, 523].forEach((f, i) => tone(f, i * 0.08, 0.22, 'triangle', 0.22)); },
+    solve()   { noise(0, 0.25, 0.12, 900); [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.055, 0.2, 'triangle', 0.22)); },
+    wrong()   { tone(200, 0, 0.12, 'square', 0.12, 150); tone(150, 0.12, 0.22, 'square', 0.12, 90); },
+    poor()    { tone(240, 0, 0.09, 'sawtooth', 0.08); tone(200, 0.1, 0.14, 'sawtooth', 0.08); },
+    lock()    { tone(1100, 0, 0.05, 'square', 0.05); tone(1650, 0.05, 0.07, 'square', 0.04); },
+    pickup()  { tone(500, 0, 0.08, 'sine', 0.15, 900); },
+    plant()   { tone(380, 0, 0.14, 'sine', 0.22, 820); tone(1200, 0.08, 0.08, 'triangle', 0.08); },
+    spawn()   { tone(300, 0, 0.18, 'sine', 0.09, 210); },
+    levelUp() { [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.08, 0.28, 'triangle', 0.2)); tone(1568, 0.42, 0.4, 'sine', 0.1); },
+    alarm()   { tone(660, 0, 0.11, 'square', 0.06); tone(440, 0.14, 0.13, 'square', 0.06); },
+    gameOver(){ [523, 440, 349, 262, 196].forEach((f, i) => tone(f, i * 0.22, 0.4, 'triangle', 0.22)); },
+    combo(n)  { const b = 523 * Math.pow(2, Math.min(n, 12) / 12);
+                tone(b, 0.18, 0.12, 'square', 0.07); tone(b * 1.5, 0.27, 0.18, 'square', 0.07);
+                if (n >= 10) tone(b * 2, 0.36, 0.3, 'triangle', 0.12); },
+    comboBreak() { tone(400, 0.15, 0.25, 'sine', 0.12, 120); },
+    record()  { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 1.2 + i * 0.1, 0.25, 'triangle', 0.2)); },
+    resume()  { tone(660, 0, 0.08, 'sine', 0.15); tone(990, 0.07, 0.12, 'sine', 0.15); },
+  };
+  return {
+    init,
+    play(name, ...args) { if (ac && !muted) fx[name](...args); },
+    toggle() { muted = !muted; return muted; },
+    suspend() { if (ac) ac.suspend(); },
+    resume() { if (ac) ac.resume(); },
+  };
+})();
+const MAX_ENERGY = 100;
+
+const CITIES = [
+  ['台北',25.03,121.56],['東京',35.68,139.69],['上海',31.23,121.47],['北京',39.9,116.4],['首爾',37.57,126.98],
+  ['曼谷',13.75,100.5],['雅加達',-6.2,106.8],['馬尼拉',14.6,120.98],['孟買',19.07,72.88],['德里',28.6,77.2],
+  ['開羅',30.04,31.24],['拉哥斯',6.52,3.38],['奈洛比',-1.29,36.82],['約翰尼斯堡',-26.2,28.05],['伊斯坦堡',41.0,28.97],
+  ['倫敦',51.5,-0.12],['巴黎',48.86,2.35],['柏林',52.52,13.4],['莫斯科',55.75,37.6],['紐約',40.71,-74.0],
+  ['芝加哥',41.88,-87.63],['洛杉磯',34.05,-118.24],['墨西哥城',19.43,-99.13],['聖保羅',-23.55,-46.63],
+  ['布宜諾斯艾利斯',-34.6,-58.38],['雪梨',-33.87,151.21],
+];
+const FORESTS = [
+  ['亞馬遜雨林',-5,-62],['剛果雨林',0,22],['婆羅洲',1,114],['蘇門答臘',0,102],['西伯利亞',60,100],
+  ['加拿大北方森林',56,-105],['中南半島',18,103],['澳洲東部',-25,148],['中美洲',15,-89],['馬達加斯加',-19,47],
+];
+const GLACIERS = [
+  ['格陵蘭',72,-40],['阿拉斯加',62,-146],['喜馬拉雅山',28.5,85],['冰島',64.8,-18],['斯瓦巴群島',78.5,17],
+  ['加拿大北極群島',74,-95],['阿爾卑斯山',46.5,9],['安地斯山',-48,-72],['西伯利亞北部',72,120],['南極半島',-66,-63],
+];
+const RIVERS = [
+  ['恆河',25.3,83],['長江',30.5,114],['黃河',35.5,113],['尼羅河三角洲',30.6,31],['萊茵河',51,6.8],
+  ['密西西比河',32,-91],['湄公河',11,105.5],['尼日河三角洲',5.5,6.5],['淡水河',25.05,121.45],['印度河',27,68.5],
+];
+const OCEANS = [
+  ['太平洋垃圾帶',33,-145],['北大西洋',32,-45],['印度洋',-18,78],['南海',13,114],['地中海',35,18],
+  ['加勒比海',15,-75],['南太平洋',-25,-120],['南大西洋',-25,-15],['北太平洋',38,165],['孟加拉灣',14,88],
+];
+
+/* ================= 場景 ================= */
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.01, 200);
+scene.add(camera);
+const IS_MOBILE = navigator.maxTouchPoints > 0 && Math.min(innerWidth, innerHeight) < 900;
+const renderer = new THREE.WebGLRenderer({ antialias: !IS_MOBILE, powerPreference: 'high-performance' });
+renderer.setClearColor(0x03040b);
+// 自動畫質：依實際 FPS 動態調整解析度（見主迴圈的 adaptQuality）
+const MAX_PR = Math.min(devicePixelRatio, IS_MOBILE ? 1.5 : 2);
+let pixelRatio = MAX_PR;
+renderer.setPixelRatio(pixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.enablePan = false;
+controls.minDistance = 1.25;
+controls.maxDistance = 5;
+controls.rotateSpeed = 0.5;
+
+scene.add(new THREE.AmbientLight(0xffffff, 1.0));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(2, 2, 3);
+camera.add(sun);
+
+const gradient = new THREE.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, THREE.RedFormat);
+gradient.minFilter = gradient.magFilter = THREE.NearestFilter;
+gradient.needsUpdate = true;
+const toonCache = new Map();
+function toon(color, extra = {}) {
+  // 會被改透明度或有貼圖的材質不共用；其他同顏色同設定的共用一份，減少 GPU 切換
+  if (extra.transparent || extra.map) return new THREE.MeshToonMaterial({ color, gradientMap: gradient, ...extra });
+  const key = color + '|' + (extra.emissive ?? '') + '|' + (extra.emissiveIntensity ?? '') + '|' + (extra.side ?? '');
+  if (!toonCache.has(key)) toonCache.set(key, new THREE.MeshToonMaterial({ color, gradientMap: gradient, ...extra }));
+  return toonCache.get(key);
+}
+
+const D = THREE.MathUtils.DEG2RAD;
+const normLon = lon => ((lon + 540) % 360) - 180;
+const ll2v = (lat, lon, r = 1) => new THREE.Vector3(
+  r * Math.cos(lat * D) * Math.cos(lon * D), r * Math.sin(lat * D), -r * Math.cos(lat * D) * Math.sin(lon * D));
+const UP = new THREE.Vector3(0, 1, 0);
+function placeOnGlobe(obj, lat, lon) {
+  obj.position.copy(ll2v(lat, lon, 1));
+  obj.quaternion.setFromUnitVectors(UP, obj.position.clone().normalize());
+  obj.rotateY(Math.random() * Math.PI * 2);
+}
+camera.position.copy(ll2v(23, 118, 3.2));
+
+/* ================= 太空星空（微弱、少量、會閃） ================= */
+const dotTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+function starLayer(n, size, opacity) {
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const v = new THREE.Vector3().randomDirection().multiplyScalar(rnd(80, 120));
+    pos.set([v.x, v.y, v.z], i * 3);
+    const b = rnd(0.55, 1), tint = Math.random();
+    col.set([b * (tint < 0.15 ? 0.75 : 1), b * 0.95, b * (tint > 0.85 ? 0.7 : 1)], i * 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({
+    size, map: dotTex, vertexColors: true, transparent: true, opacity, depthWrite: false, sizeAttenuation: true }));
+  scene.add(pts);
+  return pts;
+}
+starLayer(1200, 0.9, 0.85);                      // 一般星星
+starLayer(250, 1.5, 1.0);                        // 比較亮的星星
+const twinkleA = starLayer(60, 2.6, 1.0);        // 會閃爍的亮星
+const twinkleB = starLayer(60, 2.6, 1.0);
+
+/* ================= 卡通地圖貼圖 + 陸地遮罩 ================= */
+const world = await (await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json')).json();
+const countries = feature(world, world.objects.countries).features.filter(f => f.geometry);
+
+function traceCountry(ctx, f, W, H) {
+  const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+  ctx.beginPath();
+  for (const poly of polys) for (const ring of poly) {
+    let prevX = null;
+    ring.forEach(([lon, lat], j) => {
+      const x = (lon + 180) / 360 * W, y = (90 - lat) / 180 * H;
+      if (j === 0 || Math.abs(x - prevX) > W / 2) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      prevX = x;
+    });
+    ctx.closePath();
+  }
+}
+const W = IS_MOBILE ? 2048 : 4096, H = W / 2, TK = W / 4096;   // TK：線條粗細跟著解析度縮放
+const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+const ctx = cv.getContext('2d');
+ctx.fillStyle = '#5cc0f0'; ctx.fillRect(0, 0, W, H);
+ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 3 * TK;
+for (let i = 0; i < 400; i++) {
+  ctx.beginPath(); ctx.arc(Math.random() * W, Math.random() * H, 10 * TK, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+}
+const palette = ['#9be06b', '#f7d26a', '#f5a07a', '#b9a9f5', '#7dd8b5', '#f5b8d0', '#ffe39a'];
+countries.forEach((f, i) => {
+  traceCountry(ctx, f, W, H);
+  ctx.fillStyle = palette[i % palette.length]; ctx.fill();
+  ctx.lineJoin = 'round'; ctx.lineWidth = 5 * TK; ctx.strokeStyle = '#1d2b53'; ctx.stroke();
+});
+const tex = new THREE.CanvasTexture(cv);
+tex.colorSpace = THREE.SRGBColorSpace;
+tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+const MW = 1024, MH = 512;
+const mcv = document.createElement('canvas'); mcv.width = MW; mcv.height = MH;
+const mctx = mcv.getContext('2d');
+mctx.fillStyle = '#000'; mctx.fillRect(0, 0, MW, MH);
+mctx.fillStyle = '#fff';
+countries.forEach(f => { traceCountry(mctx, f, MW, MH); mctx.fill(); });
+const maskData = mctx.getImageData(0, 0, MW, MH).data;
+const isLand = (lat, lon) => {
+  const x = Math.min(MW - 1, Math.floor((normLon(lon) + 180) / 360 * MW));
+  const y = Math.min(MH - 1, Math.max(0, Math.floor((90 - lat) / 180 * MH)));
+  return maskData[(y * MW + x) * 4] > 128;
+};
+
+/* ================= 地球、描邊、大氣、雲 ================= */
+const earthMat = toon(0xffffff, { map: tex });
+const earth = new THREE.Mesh(new THREE.SphereGeometry(1, IS_MOBILE ? 96 : 128, IS_MOBILE ? 48 : 64), earthMat);
+const EARTH_SPHERE = new THREE.Sphere(new THREE.Vector3(), 1);
+scene.add(earth);
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.015, 64, 32),
+  new THREE.MeshBasicMaterial({ color: 0x1d2b53, side: THREE.BackSide })));
+
+const atmoMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { uColor: { value: new THREE.Color(0.45, 0.75, 1.0) } },
+  vertexShader: `varying vec3 vN; void main(){ vN = normalize(normalMatrix*normal);
+    gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `uniform vec3 uColor; varying vec3 vN; void main(){
+    float i = pow(0.72 - dot(vN, vec3(0.0,0.0,1.0)), 3.0);
+    gl_FragColor = vec4(uColor * clamp(i,0.0,1.5), 1.0); }`
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.13, 64, 32), atmoMat));
+
+const cloudMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: gradient });
+const clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), cloudMat, 140);
+clouds.frustumCulled = false;
+clouds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+/* 每朵雲各自隨風飄：赤道附近（信風）往西飄、中高緯度（西風帶）往東飄，
+   速度各不相同，還會微微上下飄移、像呼吸一樣膨脹縮小 */
+const cloudPuffs = [];
+for (let i = 0; i < 24; i++) {
+  const lat = (Math.random() - 0.5) * 140;
+  const dir = Math.abs(lat) < 28 ? -1 : 1;
+  const n = 3 + Math.floor(Math.random() * 3);
+  const parts = [];
+  for (let j = 0; j < n; j++) parts.push({
+    x: j * 0.033 - n * 0.016, y: (Math.random() - 0.5) * 0.03, z: Math.random() * 0.01,
+    r: 0.026 + Math.random() * 0.022, ph: Math.random() * 6.28,
+  });
+  cloudPuffs.push({ lat, lon: Math.random() * 360 - 180, speed: dir * rnd(1.2, 3), wob: Math.random() * 6.28, parts });
+}
+const _puff = new THREE.Object3D(), _part = new THREE.Object3D(), _cm = new THREE.Matrix4();
+function updateClouds(dt, now) {
+  let k = 0;
+  const t = now * 0.001;
+  for (const c of cloudPuffs) {
+    c.lon = normLon(c.lon + c.speed * dt);                       // 度/秒
+    const lat = c.lat + Math.sin(t * 0.15 + c.wob) * 2.5;        // 南北方向輕輕飄
+    _puff.position.copy(ll2v(lat, c.lon, 1.1 + Math.sin(t * 0.4 + c.wob) * 0.004));
+    _puff.lookAt(0, 0, 0);
+    _puff.updateMatrix();
+    for (const p of c.parts) {
+      _part.position.set(p.x, p.y, p.z);
+      _part.scale.setScalar(p.r * (1 + Math.sin(t * 0.8 + p.ph) * 0.08));   // 慢慢膨脹縮小
+      _part.updateMatrix();
+      clouds.setMatrixAt(k++, _cm.multiplyMatrices(_puff.matrix, _part.matrix));
+    }
+  }
+  clouds.count = k;
+  clouds.instanceMatrix.needsUpdate = true;
+}
+updateClouds(0, performance.now());
+scene.add(clouds);
+
+/* ================= 交通：飛機在城市間飛、船在海上跑 ================= */
+const v2ll = v => ({ lat: Math.asin(THREE.MathUtils.clamp(v.y / v.length(), -1, 1)) / D, lon: Math.atan2(-v.z, v.x) / D });
+const isLandV = v => { const { lat, lon } = v2ll(v); return isLand(lat, lon); };
+const _basis = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
+function orient(obj, up, forward) {          // 模型的 +y 朝上、+z 朝前
+  _y.copy(up).normalize();
+  _x.crossVectors(_y, forward).normalize();
+  _z.crossVectors(_x, _y);
+  obj.quaternion.setFromRotationMatrix(_basis.makeBasis(_x, _y, _z));
+}
+
+// 尾跡（飛機雲 / 船的浪花）：用加法混色，越後面越淡
+function makeTrail(n, size, color, spacing) {
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  const c = new THREE.Color(color);
+  for (let i = 0; i < n; i++) { const k = 1 - i / n; col.set([c.r * k, c.g * k, c.b * k], i * 3); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({
+    size, map: dotTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  pts.frustumCulled = false;
+  scene.add(pts);
+  return { pts, hist: [], n, spacing };
+}
+function resetTrail(tr, p) { tr.hist = Array.from({ length: tr.n }, () => p.clone()); writeTrail(tr); }
+function pushTrail(tr, p) {
+  if (tr.hist[0].distanceTo(p) < tr.spacing) return;
+  tr.hist.pop(); tr.hist.unshift(p.clone()); writeTrail(tr);
+}
+function writeTrail(tr) {
+  const a = tr.pts.geometry.attributes.position;
+  tr.hist.forEach((p, i) => a.setXYZ(i, p.x, p.y, p.z));
+  a.needsUpdate = true;
+}
+
+// ---- 飛機 ----
+function buildPlane(color) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.0032, 0.016, 4, 8), toon(0xffffff));
+  body.rotation.x = Math.PI / 2; g.add(body);
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.0012, 0.006), toon(color));
+  wing.position.z = 0.001; g.add(wing);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.001, 0.003), toon(color));
+  tail.position.z = -0.009; g.add(tail);
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.001, 0.006, 0.004), toon(color));
+  fin.position.set(0, 0.003, -0.009); g.add(fin);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 6), toon(0x4fc3f7));
+  nose.position.set(0, 0.0015, 0.008); g.add(nose);
+  return g;
+}
+const planes = [];
+const IDQ = new THREE.Quaternion();
+const randCity = () => Math.floor(Math.random() * CITIES.length);
+// 每趟航班：隨機起點城市 → 隨機目的地城市
+function newFlight(pl) {
+  let from, to, a, b;
+  do {
+    from = randCity(); to = randCity();
+    a = ll2v(CITIES[from][1], CITIES[from][2]); b = ll2v(CITIES[to][1], CITIES[to][2]);
+  } while (to === from || a.angleTo(b) < 0.35);
+  Object.assign(pl, { a, b, from, to, t: 0, ang: a.angleTo(b), q: new THREE.Quaternion().setFromUnitVectors(a, b) });
+}
+const _pq = new THREE.Quaternion();
+function planeAt(pl, t, out) {
+  const q = _pq.slerpQuaternions(IDQ, pl.q, t);
+  const alt = 1.025 + Math.min(0.07, pl.ang * 0.045) * Math.sin(Math.PI * t);
+  return out.copy(pl.a).applyQuaternion(q).multiplyScalar(alt);
+}
+// 交通工具淡入淡出用
+function makeFadeable(obj) { obj.traverse(m => { if (m.material) { m.material = m.material.clone(); m.material.transparent = true; } }); }
+function setOpacity(v, o) {
+  if (v.lastO === o) return;                         // 沒變就不用再設
+  v.lastO = o;
+  v.mesh.traverse(m => { if (m.material) m.material.opacity = o; });
+  v.mesh.visible = o > 0.01;
+  v.trail.pts.material.opacity = o;
+  v.trail.pts.visible = o > 0.01;
+}
+[0xff5a5f, 0x1e88e5, 0xffb300, 0x43a047, 0x8e24aa, 0xff7043, 0x00acc1, 0xe91e63, 0x3949ab, 0x7cb342].forEach(color => {
+  const pl = { mesh: buildPlane(color), trail: makeTrail(26, 0.016, 0xffffff, 0.006), state: 'fly', fade: 1, wait: 0 };
+  makeFadeable(pl.mesh);
+  scene.add(pl.mesh);
+  newFlight(pl);
+  pl.t = Math.random() * 0.85;               // 一開始就散落在各航線上
+  resetTrail(pl.trail, planeAt(pl, pl.t, new THREE.Vector3()));
+  planes.push(pl);
+});
+
+// ---- 船 ----
+const SHIPS = {
+  cargo() {         // 貨櫃輪：紅色船身 + 彩色貨櫃
+    const g = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.004, 0.03), toon(0xc62828)); hull.position.y = 0.002; g.add(hull);
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(0.0064, 0.008, 4), toon(0xc62828));
+    bow.rotation.set(Math.PI / 2, Math.PI / 4, 0); bow.scale.set(1, 1, 0.62); bow.position.set(0, 0.002, 0.019); g.add(bow);
+    [0x1e88e5, 0xffb300, 0x43a047, 0xff7043].forEach((c, i) => {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.004, 0.005), toon(c));
+      box.position.set(0, 0.006, 0.01 - i * 0.0055); g.add(box);
+    });
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.007, 0.004), toon(0xffffff)); bridge.position.set(0, 0.0075, -0.012); g.add(bridge);
+    return g;
+  },
+  cruise() {        // 郵輪：白色兩層 + 藍色腰線 + 黃煙囪
+    const g = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.005, 0.028), toon(0xffffff)); hull.position.y = 0.0025; g.add(hull);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.0092, 0.0012, 0.0282), toon(0x1565c0)); stripe.position.y = 0.0015; g.add(stripe);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.004, 0.02), toon(0xf5f5f5)); deck.position.y = 0.007; g.add(deck);
+    const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0022, 0.005, 8), toon(0xffca28)); funnel.position.set(0, 0.0115, -0.004); g.add(funnel);
+    return g;
+  },
+  sail() {          // 帆船：小船身 + 三角帆
+    const g = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.003, 0.014), toon(0x8d6e63)); hull.position.y = 0.0015; g.add(hull);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.0005, 0.0005, 0.016, 4), toon(0x5d4037)); mast.position.y = 0.011; g.add(mast);
+    const shape = new THREE.Shape(); shape.moveTo(0, 0); shape.lineTo(0, 0.014); shape.lineTo(-0.009, 0); shape.closePath();
+    const sailMesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), toon(0xffffff, { side: THREE.DoubleSide }));
+    sailMesh.rotation.y = Math.PI / 2; sailMesh.position.set(0, 0.004, 0.0005); g.add(sailMesh);
+    return g;
+  },
+  fishing() {       // 漁船：橘色船身 + 小船艙
+    const g = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.0035, 0.016), toon(0xff8f00)); hull.position.y = 0.00175; g.add(hull);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.004, 0.005), toon(0xffffff)); cabin.position.set(0, 0.0055, -0.003); g.add(cabin);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.001, 0.0055), toon(0x1e88e5)); roof.position.set(0, 0.008, -0.003); g.add(roof);
+    return g;
+  },
+};
+const ships = [];
+const SHIP_SPEED = { cargo: 0.03, cruise: 0.035, sail: 0.022, fishing: 0.026 };   // 弧度/秒
+const randOcean = () => { let p; do { p = ll2v(rnd(-50, 62), rnd(-180, 180)); } while (isLandV(p)); return p; };
+const towards = (p, d) => d.clone().sub(p.clone().multiplyScalar(p.dot(d))).normalize();
+// 每趟航程：隨機海上起點 → 隨機海上目的地（盡量挑整條航線都在海上的）
+function newVoyage(s) {
+  let p, dest;
+  for (let i = 0; i < 80; i++) {
+    p = randOcean(); dest = randOcean();
+    const ang = p.angleTo(dest);
+    if (ang < 0.25 || ang > 0.8) continue;
+    const q = new THREE.Quaternion().setFromUnitVectors(p, dest);
+    let ok = true;
+    for (let k = 1; k < 8 && ok; k++) {
+      const pt = p.clone().applyQuaternion(new THREE.Quaternion().slerpQuaternions(IDQ, q, k / 8));
+      if (isLandV(pt)) ok = false;
+    }
+    if (ok) break;
+  }
+  Object.assign(s, { p, dest, h: towards(p, dest), life: 0, turnDir: 0 });
+}
+['cargo', 'cargo', 'cargo', 'cruise', 'cruise', 'sail', 'sail', 'sail', 'fishing', 'fishing', 'fishing', 'cargo'].forEach(kind => {
+  const s = { kind, speed: SHIP_SPEED[kind], mesh: SHIPS[kind](), trail: makeTrail(16, 0.011, 0xcfefff, 0.004), state: 'sail', fade: 1, wait: 0 };
+  makeFadeable(s.mesh);
+  scene.add(s.mesh);
+  newVoyage(s);
+  // 一開始讓船已經開了一段
+  const q = new THREE.Quaternion().setFromUnitVectors(s.p, s.dest);
+  s.p.applyQuaternion(new THREE.Quaternion().slerpQuaternions(IDQ, q, Math.random() * 0.7));
+  s.h = towards(s.p, s.dest);
+  resetTrail(s.trail, s.p.clone().multiplyScalar(1.002));
+  ships.push(s);
+});
+
+const _tmp = new THREE.Vector3(), _tmp2 = new THREE.Vector3(), _axis = new THREE.Vector3();
+function updateTraffic(dt) {
+  /* ---- 飛機：飛 → 抵達後慢慢淡出（邊下降邊縮小）→ 等一下 → 在別的城市重新出現 ---- */
+  for (const pl of planes) {
+    if (pl.state === 'wait') {
+      pl.wait -= dt;
+      if (pl.wait > 0) continue;
+      newFlight(pl);
+      pl.state = 'fly'; pl.fade = 0; pl.mesh.scale.setScalar(1);
+      resetTrail(pl.trail, planeAt(pl, 0, new THREE.Vector3()));
+    }
+    if (pl.state === 'fly') {
+      pl.t = Math.min(1, pl.t + dt * 0.12 / pl.ang);     // 固定速度：越遠飛越久
+      pl.fade = Math.min(1, pl.fade + dt);                 // 起飛時淡入
+      if (pl.t >= 1) pl.state = 'out';
+    } else if (pl.state === 'out') {
+      pl.fade -= dt / 2;                                   // 2 秒慢慢消失
+      pl.mesh.scale.setScalar(0.4 + 0.6 * Math.max(0, pl.fade));
+      if (pl.fade <= 0) { pl.state = 'wait'; pl.wait = rnd(0.5, 3); setOpacity(pl, 0); continue; }
+    }
+    planeAt(pl, pl.t, pl.mesh.position);
+    if (pl.state === 'out') pl.mesh.position.multiplyScalar(1 - 0.012 * (1 - pl.fade));   // 降落
+    planeAt(pl, Math.min(1, pl.t + 0.01), _tmp);
+    if (_tmp.distanceToSquared(pl.mesh.position) > 1e-10) orient(pl.mesh, pl.mesh.position, _tmp.sub(pl.mesh.position));
+    if (pl.state === 'fly') pushTrail(pl.trail, pl.mesh.position);
+    setOpacity(pl, Math.max(0, pl.fade));
+  }
+
+  /* ---- 船：開往目的地 → 抵達後慢慢減速淡出 → 等一下 → 在別的海域重新出現 ---- */
+  for (const s of ships) {
+    if (s.state === 'wait') {
+      s.wait -= dt;
+      if (s.wait > 0) continue;
+      newVoyage(s);
+      s.state = 'sail'; s.fade = 0;
+      resetTrail(s.trail, s.p.clone().multiplyScalar(1.002));
+    }
+    if (s.state === 'sail') {
+      s.life += dt;
+      s.fade = Math.min(1, s.fade + dt);
+      // 轉向目的地
+      const want = towards(s.p, s.dest);
+      const ang = s.h.angleTo(want);
+      const sign = Math.sign(_tmp.crossVectors(s.p, s.h).dot(want)) || 1;
+      s.h.applyAxisAngle(s.p, sign * Math.min(ang, 1.5 * dt));
+      if (s.p.angleTo(s.dest) < 0.02 || s.life > 80) s.state = 'out';
+    } else if (s.state === 'out') {
+      s.fade -= dt / 2.5;                                  // 2.5 秒慢慢消失
+      if (s.fade <= 0) { s.state = 'wait'; s.wait = rnd(1, 4); setOpacity(s, 0); continue; }
+    }
+    // 沿著大圓往前開（抵達後越開越慢）
+    _axis.crossVectors(s.p, s.h).normalize();
+    const step = s.speed * dt * (s.state === 'out' ? s.fade * 0.5 : 1);
+    s.p.applyAxisAngle(_axis, step).normalize();
+    s.h.applyAxisAngle(_axis, step);
+    // 前方是陸地就轉彎
+    _tmp2.copy(s.p).applyAxisAngle(_axis, 0.04);
+    if (isLandV(_tmp2)) s.h.applyAxisAngle(s.p, (s.turnDir ||= Math.random() < 0.5 ? 1 : -1) * dt * 4);
+    else s.turnDir = 0;
+    s.h.sub(_tmp.copy(s.p).multiplyScalar(s.h.dot(s.p))).normalize();
+    s.mesh.position.copy(s.p).multiplyScalar(1.0015);
+    orient(s.mesh, s.p, s.h);
+    s.mesh.position.addScaledVector(s.p, Math.sin(performance.now() * 0.003 + s.speed * 100) * 0.0006);  // 隨浪起伏
+    if (s.state === 'sail') pushTrail(s.trail, _tmp.copy(s.p).multiplyScalar(1.002));
+    setOpacity(s, Math.max(0, s.fade));
+  }
+}
+
+/* ================= 模型（每種破壞的顏色和外形都不同） ================= */
+const discMatCache = new Map();
+function flatDisc(r, color, opacity = 1, y = 0.002) {
+  const key = color + '|' + opacity;
+  if (!discMatCache.has(key)) discMatCache.set(key, new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity === 1 }));
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), discMatCache.get(key));
+  m.rotation.x = -Math.PI / 2; m.position.y = y;
+  return m;
+}
+const cone = (r, h, seg, mat) => { const g = new THREE.ConeGeometry(r, h, seg); g.translate(0, h / 2, 0); return new THREE.Mesh(g, mat); };
+
+const MODELS = {
+  // 🗑️ 垃圾山：棕色大土堆 + 彩色垃圾袋 + 一群亂飛的蒼蠅
+  trash() {
+    const g = new THREE.Group();
+    g.add(flatDisc(0.05, 0x6d4c41));
+    g.add(cone(0.038, 0.045, 7, toon(0x8d6e63)));
+    const bagCols = [0x212121, 0x1e88e5, 0xfdd835, 0xe53935, 0x43a047];
+    for (let i = 0; i < 10; i++) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), toon(bagCols[i % bagCols.length]));
+      const a = Math.random() * 6.28, h = rnd(0.005, 0.035), r = (0.045 - h) * 0.8;
+      b.position.set(Math.cos(a) * r, h, Math.sin(a) * r);
+      b.scale.set(1, 0.8, 1.2);
+      g.add(b);
+    }
+    const can = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.014, 10), toon(0xb0bec5));
+    can.rotation.z = Math.PI / 2; can.position.set(0.04, 0.006, 0.01); g.add(can);
+    const flies = new THREE.Group(); flies.position.y = 0.06; g.add(flies);
+    for (let i = 0; i < 6; i++) {
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 6, 4), new THREE.MeshBasicMaterial({ color: 0x111111 }));
+      const a = i / 6 * Math.PI * 2;
+      f.position.set(Math.cos(a) * 0.03, Math.sin(a * 3) * 0.01, Math.sin(a) * 0.03);
+      flies.add(f);
+    }
+    g.userData.flies = flies;
+    return g;
+  },
+  // 🛢️ 海洋污染：大片不規則黑紫色油污 + 漂浮輪胎和塑膠瓶
+  ocean() {
+    const g = new THREE.Group();
+    for (let i = 0; i < 5; i++) {
+      const d = flatDisc(rnd(0.022, 0.035), 0x15121f, 0.88, 0.002 + i * 0.0003);
+      d.position.x = rnd(-0.025, 0.025); d.position.z = rnd(-0.025, 0.025);
+      g.add(d);
+    }
+    for (let i = 0; i < 3; i++) {   // 油污上的紫色反光
+      const s = flatDisc(rnd(0.008, 0.014), 0x8e24aa, 0.7, 0.0045);
+      s.position.x = rnd(-0.025, 0.025); s.position.z = rnd(-0.025, 0.025);
+      g.add(s);
+    }
+    const bob = new THREE.Group(); g.add(bob); g.userData.bob = bob;
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0045, 8, 18), toon(0x263238));
+    tire.rotation.x = Math.PI / 2; tire.position.set(0.012, 0.005, -0.01); bob.add(tire);
+    const cols = [0xff5252, 0x40c4ff, 0xffff00, 0xffffff];
+    for (let i = 0; i < 6; i++) {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.02, 8), toon(cols[i % cols.length]));
+      b.rotation.set(0, Math.random() * 3, Math.PI / 2);
+      const a = Math.random() * 6.28, r = rnd(0.01, 0.035);
+      b.position.set(Math.cos(a) * r, 0.006, Math.sin(a) * r);
+      bob.add(b);
+    }
+    return g;
+  },
+  // 🏭 黑煙工廠：灰色廠房 + 兩根紅白煙囪 + 很高的黑煙柱
+  factory() {
+    const g = new THREE.Group();
+    g.add(flatDisc(0.05, 0x455a64));
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.022, 0.028), toon(0x90a4ae));
+    body.position.y = 0.011; g.add(body);
+    for (let i = 0; i < 3; i++) {
+      const r = new THREE.Mesh(new THREE.ConeGeometry(0.01, 0.01, 4), toon(0x607d8b));
+      r.position.set(-0.015 + i * 0.015, 0.027, 0); r.rotation.y = Math.PI / 4; g.add(r);
+    }
+    const puffs = [];
+    [[0.012, 0.008], [-0.006, -0.01]].forEach(([x, z], ci) => {
+      for (let s = 0; s < 4; s++) {
+        const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.005, 0.015, 10), toon(s % 2 ? 0xffffff : 0xe53935));
+        seg.position.set(x, 0.0075 + s * 0.015, z); g.add(seg);
+      }
+      for (let i = 0; i < 6; i++) {
+        const p = new THREE.Mesh(new THREE.IcosahedronGeometry(0.01, 1), toon(0x1c1c1c, { transparent: true }));
+        p.userData.base = new THREE.Vector3(x, 0.062, z);
+        p.userData.offset = i / 6 + ci * 0.08;
+        g.add(p); puffs.push(p);
+      }
+    });
+    g.userData.puffs = puffs;
+    return g;
+  },
+  // 🔥 砍伐焚林：焦黑地面 + 樹樁 + 跳動的橘紅色火焰
+  deforest() {
+    const g = new THREE.Group();
+    g.add(flatDisc(0.05, 0x3e2723));
+    g.add(flatDisc(0.03, 0x5d4037, 1, 0.0025));
+    for (let i = 0; i < 6; i++) {
+      const s = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.006, 0.01, 8), toon(0x4e342e));
+      const a = Math.random() * 6.28, r = rnd(0.01, 0.04);
+      s.position.set(Math.cos(a) * r, 0.005, Math.sin(a) * r); g.add(s);
+    }
+    const flames = [];
+    for (let i = 0; i < 5; i++) {
+      const f = new THREE.Group();
+      f.add(cone(0.009, 0.03, 6, toon(0xff3d00, { emissive: 0xff3d00, emissiveIntensity: 0.5 })));
+      const inner = cone(0.005, 0.018, 6, toon(0xffea00, { emissive: 0xffc400, emissiveIntensity: 0.6 }));
+      inner.position.y = 0.001; f.add(inner);
+      const a = i / 5 * Math.PI * 2 + rnd(-0.3, 0.3), r = rnd(0.005, 0.03);
+      f.position.set(Math.cos(a) * r, 0.002, Math.sin(a) * r);
+      f.userData.phase = Math.random() * 10;
+      g.add(f); flames.push(f);
+    }
+    g.userData.flames = flames;
+    return g;
+  },
+  tree() {
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.004, 0.014, 6), toon(0x795548));
+    trunk.position.y = 0.007; g.add(trunk);
+    const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.022, 8), toon(0x43a047));
+    c1.position.y = 0.022; g.add(c1);
+    const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.0095, 0.018, 8), toon(0x66bb6a));
+    c2.position.y = 0.033; g.add(c2);
+    g.scale.setScalar(rnd(0.8, 1.2));
+    return g;
+  },
+  // 🧊 冰川融化：藍白冰塊 + 往下滴的水 + 擴散的水窪 + 熱到不行的北極熊
+  glacier() {
+    const g = new THREE.Group();
+    const puddle = flatDisc(0.05, 0x29b6f6, 0.85); g.add(puddle); g.userData.puddle = puddle;
+    const iceCols = [0xe1f5fe, 0xb3e5fc, 0xffffff];
+    for (let i = 0; i < 5; i++) {
+      const ice = new THREE.Mesh(new THREE.IcosahedronGeometry(rnd(0.011, 0.018), 0), toon(iceCols[i % 3]));
+      const a = Math.random() * 6.28, r = rnd(0, 0.024);
+      ice.position.set(Math.cos(a) * r, rnd(0.006, 0.012), Math.sin(a) * r);
+      ice.scale.y = rnd(0.6, 1.4); ice.rotation.set(Math.random(), Math.random(), Math.random());
+      g.add(ice);
+    }
+    const drops = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 8, 6), toon(0x29b6f6));
+      d.userData.x = rnd(-0.022, 0.022); d.userData.z = rnd(-0.022, 0.022); d.userData.phase = Math.random();
+      g.add(d); drops.push(d);
+    }
+    g.userData.drops = drops;
+    const bear = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), toon(0xfafafa)); body.scale.set(1, 0.8, 1.4); body.position.y = 0.007; bear.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.0052, 10, 8), toon(0xfafafa)); head.position.set(0, 0.011, 0.01); bear.add(head);
+    [-1, 1].forEach(k => { const ear = new THREE.Mesh(new THREE.SphereGeometry(0.0016, 6, 4), toon(0xfafafa)); ear.position.set(k * 0.0035, 0.0155, 0.009); bear.add(ear); });
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.0013, 6, 4), toon(0x212121)); nose.position.set(0, 0.011, 0.0152); bear.add(nose);
+    const sweat = new THREE.Mesh(new THREE.SphereGeometry(0.0015, 6, 4), toon(0x4fc3f7)); sweat.position.set(0.005, 0.015, 0.011); bear.add(sweat);
+    bear.position.set(0.03, 0, 0.012); g.add(bear);
+    return g;
+  },
+  // 🧪 化學污水：螢光綠水池 + 排污管 + 倒掉的黃色桶子 + 一直冒的毒泡泡
+  toxic() {
+    const g = new THREE.Group();
+    g.add(flatDisc(0.05, 0x4e342e));
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(0.036, 24), new THREE.MeshBasicMaterial({ color: 0x76ff03 }));
+    pond.rotation.x = -Math.PI / 2; pond.position.y = 0.0026; g.add(pond); g.userData.pond = pond;
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.022, 10), toon(0x78909c));
+    pipe.rotation.z = Math.PI / 2; pipe.position.set(-0.042, 0.006, 0); g.add(pipe);
+    const flow = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.0025, 0.005), new THREE.MeshBasicMaterial({ color: 0xb2ff59 }));
+    flow.position.set(-0.03, 0.0035, 0); g.add(flow);
+    [[0.03, 0.02, 0], [0.034, -0.012, 0], [0.018, 0.034, 1]].forEach(([x, z, tipped]) => {
+      const barrel = new THREE.Group();
+      barrel.add(new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.012, 12), toon(0xfdd835)));
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0053, 0.0053, 0.0022, 12), toon(0x212121)); barrel.add(band);
+      if (tipped) { barrel.rotation.z = Math.PI / 2; barrel.position.set(x, 0.005, z); }
+      else barrel.position.set(x, 0.006, z);
+      g.add(barrel);
+    });
+    const bubbles = [];
+    for (let i = 0; i < 8; i++) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.004, 8, 6), new THREE.MeshBasicMaterial({ color: 0xccff90, transparent: true }));
+      b.userData.x = rnd(-0.025, 0.025); b.userData.z = rnd(-0.025, 0.025); b.userData.phase = Math.random();
+      g.add(b); bubbles.push(b);
+    }
+    g.userData.bubbles = bubbles;
+    return g;
+  },
+  // 解決後：冰川重新結凍（還有一隻企鵝）
+  iceBack() {
+    const g = new THREE.Group();
+    g.add(flatDisc(0.045, 0xe1f5fe));
+    for (let i = 0; i < 3; i++) {
+      const berg = new THREE.Mesh(new THREE.ConeGeometry(rnd(0.01, 0.015), rnd(0.02, 0.032), 5), toon(i % 2 ? 0xffffff : 0xb3e5fc));
+      berg.position.set(-0.015 + i * 0.015, 0.012, rnd(-0.01, 0.01)); g.add(berg);
+    }
+    const peng = new THREE.Group();
+    const pb = new THREE.Mesh(new THREE.SphereGeometry(0.005, 10, 8), toon(0x263238)); pb.scale.y = 1.4; pb.position.y = 0.007; peng.add(pb);
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.0038, 10, 8), toon(0xffffff)); belly.scale.y = 1.3; belly.position.set(0, 0.0065, 0.0018); peng.add(belly);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.0012, 0.003, 6), toon(0xffa000)); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.011, 0.005); peng.add(beak);
+    peng.position.set(0.028, 0, 0.012); g.add(peng);
+    return g;
+  },
+  // 解決後：乾淨的藍色池塘 + 荷葉
+  cleanPond() {
+    const g = new THREE.Group();
+    g.add(flatDisc(0.045, 0x9ccc65));
+    g.add(flatDisc(0.034, 0x4fc3f7, 1, 0.0028));
+    for (let i = 0; i < 4; i++) {
+      const pad = flatDisc(0.006, 0x43a047, 1, 0.0034);
+      const a = Math.random() * 6.28, r = rnd(0.008, 0.024);
+      pad.position.x = Math.cos(a) * r; pad.position.z = Math.sin(a) * r; g.add(pad);
+    }
+    const flower = new THREE.Mesh(new THREE.SphereGeometry(0.003, 8, 6), toon(0xf48fb1)); flower.position.set(0.01, 0.005, 0.006); g.add(flower);
+    return g;
+  },
+  greenPower() {
+    const g = new THREE.Group();
+    g.add(flatDisc(0.045, 0x9ccc65));
+    for (let i = 0; i < 3; i++) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.002, 0.013), toon(0x1e88e5));
+      p.position.set(-0.012 + i * 0.02, 0.009, 0.012); p.rotation.x = -0.5; g.add(p);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.0013, 0.0013, 0.009, 6), toon(0x757575));
+      leg.position.set(-0.012 + i * 0.02, 0.0045, 0.012); g.add(leg);
+    }
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0028, 0.05, 8), toon(0xffffff));
+    tower.position.set(0.01, 0.025, -0.014); g.add(tower);
+    const hub = new THREE.Group(); hub.position.set(0.01, 0.05, -0.011); g.add(hub);
+    for (let i = 0; i < 3; i++) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.022, 0.001), toon(0xffffff));
+      b.geometry.translate(0, 0.011, 0); b.rotation.z = i * Math.PI * 2 / 3; hub.add(b);
+    }
+    g.userData.spinner = hub;
+    return g;
+  },
+};
+
+// 每種破壞頭上的圖示徽章（永遠面向鏡頭，遠看也分得出來）
+const badgeTex = {};
+for (const [type, p] of Object.entries(PROBLEMS)) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.beginPath(); g.moveTo(64, 124); g.lineTo(48, 100); g.lineTo(80, 100); g.closePath();
+  g.fillStyle = '#fff'; g.fill();
+  g.beginPath(); g.arc(64, 56, 50, 0, Math.PI * 2);
+  g.fillStyle = p.color; g.fill();
+  g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke();
+  g.font = '56px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(p.emoji, 64, 60);
+  badgeTex[type] = new THREE.CanvasTexture(c);
+  badgeTex[type].colorSpace = THREE.SRGBColorSpace;
+}
+
+// 鎖定用的黃色準星
+const reticle = new THREE.Group();
+for (let i = 0; i < 4; i++) {
+  const seg = new THREE.Mesh(new THREE.RingGeometry(0.068, 0.08, 16, 1, i * Math.PI / 2 + 0.25, Math.PI / 2 - 0.5),
+    new THREE.MeshBasicMaterial({ color: 0xffd85e, side: THREE.DoubleSide, depthWrite: false }));
+  reticle.add(seg);
+}
+reticle.rotation.x = -Math.PI / 2;
+reticle.position.y = 0.005;
+
+/* ================= 樹（InstancedMesh） ================= */
+const TREE_MAX = 3000;
+const treeMeshes = [
+  [new THREE.CylinderGeometry(0.003, 0.004, 0.014, 6).translate(0, 0.007, 0), 0x795548],
+  [new THREE.ConeGeometry(0.013, 0.022, 8).translate(0, 0.022, 0), 0x43a047],
+  [new THREE.ConeGeometry(0.0095, 0.018, 8).translate(0, 0.033, 0), 0x66bb6a],
+].map(([geo, color]) => {
+  const m = new THREE.InstancedMesh(geo, toon(color), TREE_MAX);
+  m.count = 0; m.frustumCulled = false;
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(m);
+  return m;
+});
+let treeData = [], treePops = [];
+function setTreeMatrix(i, s) {
+  const t = treeData[i];
+  t.o.scale.setScalar(t.size * s); t.o.updateMatrix();
+  for (const m of treeMeshes) {
+    m.setMatrixAt(i, t.o.matrix);
+    if (m.instanceMatrix.addUpdateRange) m.instanceMatrix.addUpdateRange(i * 16, 16);   // 只上傳改到的那棵
+    m.instanceMatrix.needsUpdate = true;
+  }
+}
+function addTree(lat, lon, delay = 0) {
+  if (treeData.length >= TREE_MAX) return;
+  const o = new THREE.Object3D();
+  placeOnGlobe(o, lat, lon);
+  treeData.push({ o, size: rnd(0.8, 1.2), born: performance.now() + delay });
+  const i = treeData.length - 1;
+  setTreeMatrix(i, 0.001);
+  for (const m of treeMeshes) m.count = treeData.length;
+  treePops.push(i);
+}
+function clearTrees() { treeData = []; treePops = []; for (const m of treeMeshes) m.count = 0; }
+
+/* ================= 遊戲狀態 ================= */
+const problemGroup = new THREE.Group(); scene.add(problemGroup);
+const goodGroup = new THREE.Group(); scene.add(goodGroup);
+let problems = [], pops = [], particles = [], spinners = [];
+let hovered = null;
+const S = {};
+function resetState() {
+  Object.assign(S, { health: 100, energy: MAX_ENERGY, elapsed: 0, level: 1, alarmT: 0, combo: 0, bestCombo: 0, comboEnergy: 0, spawnT: 1.5, score: 0, cleaned: 0,
+                     trees: 0, power: 0, running: false, paused: false, tool: null, locked: null, time: 0 });
+  problems.forEach(p => problemGroup.remove(p.root)); problems = [];
+  goodGroup.clear(); pops = []; spinners = []; clearTrees();
+  particles.forEach(p => scene.remove(p.m)); particles = [];
+  reticle.removeFromParent();
+  setBrush(null); updateLockUI();
+}
+
+/* ---------- 生成破壞 ---------- */
+const ringGeo = new THREE.RingGeometry(0.056, 0.064, 32);
+const hitGeo = new THREE.SphereGeometry(0.065, 12, 8);
+const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+
+function findSpot(type) {
+  const src = { trash: CITIES, factory: CITIES, ocean: OCEANS, deforest: FORESTS, glacier: GLACIERS, toxic: RIVERS }[type];
+  const jitter = { trash: 3, factory: 3, ocean: 12, deforest: 8, glacier: 4, toxic: 2.5 }[type];
+  for (let t = 0; t < 40; t++) {
+    const [name, la, lo] = src[Math.floor(Math.random() * src.length)];
+    const lat = THREE.MathUtils.clamp(la + rnd(-jitter, jitter), -72, 80);
+    const lon = normLon(lo + rnd(-jitter, jitter) * 1.3);
+    if (isLand(lat, lon) !== (type !== 'ocean')) continue;
+    const pos = ll2v(lat, lon);
+    if (problems.some(p => p.pos.distanceTo(pos) < 0.11)) continue;
+    return { name, lat, lon, pos };
+  }
+  return null;
+}
+
+function spawnProblem() {
+  if (problems.length >= 30) return;
+  const types = Object.keys(PROBLEMS);
+  const type = types[Math.floor(Math.random() * types.length)];
+  const spot = findSpot(type);
+  if (!spot) return;
+
+  const root = new THREE.Group();
+  placeOnGlobe(root, spot.lat, spot.lon);
+  const model = MODELS[type]();
+  model.scale.setScalar(0.001);
+  root.add(model);
+  const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: PROBLEMS[type].ring, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.004; root.add(ring);
+  const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex[type], depthWrite: false }));
+  badge.position.y = 0.13; root.add(badge);
+  const hit = new THREE.Mesh(hitGeo, hitMat); hit.position.y = 0.03; hit.visible = false; root.add(hit);   // 只用來點選，不用畫
+
+  const p = { type, root, model, ring, badge, hit, pos: spot.pos, name: spot.name, lat: spot.lat, lon: spot.lon, age: 0, born: S.time, shake: 0 };
+  root.userData.problem = p;
+  problemGroup.add(root);
+  problems.push(p);
+  news(PROBLEMS[type].news(spot.name));
+  Sound.play('spawn');
+}
+
+/* ---------- 鎖定 ---------- */
+function lock(p, doFly = true) {
+  S.locked = p;
+  setBrush(null);
+  p.root.add(reticle);
+  Sound.play('lock');
+  if (doFly && camera.position.clone().normalize().angleTo(p.pos) > 0.3) flyTo(p.pos);
+  updateLockUI();
+}
+function unlock() {
+  S.locked = null;
+  reticle.removeFromParent();
+  updateLockUI();
+}
+function updateLockUI() {
+  const p = S.locked, need = p && PROBLEMS[p.type].tool;
+  document.querySelectorAll('.tool').forEach(b => {
+    b.classList.toggle('hint', !!p && b.dataset.id === need);
+    b.classList.toggle('dim', !!p && b.dataset.id !== need);
+  });
+  if (p) $('lockInfo').textContent = `🎯 ${p.name}的${PROBLEMS[p.type].name} → 按 ${TOOLS[need].emoji} ${TOOLS[need].name}（${TOOLS[need].key}）`;
+  $('lockInfo').classList.toggle('show', !!p);
+}
+function setBrush(id) {
+  S.tool = id;
+  document.querySelectorAll('.tool').forEach(b => b.classList.toggle('sel', b.dataset.id === id));
+  $('cursor').textContent = id ? TOOLS[id].emoji : '';
+  $('cursor').style.display = id ? 'block' : 'none';
+}
+
+/* ---------- 使用工具 ---------- */
+const screenOf = pos => { const v = pos.clone().project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
+
+function applyTool(id, p, screen = screenOf(p.pos)) {
+  const need = PROBLEMS[p.type].tool;
+  if (id !== need) {
+    p.shake = 0.4; Sound.play('wrong');
+    floatText(screen, `這要用 ${TOOLS[need].emoji}${TOOLS[need].name}！`, '#ff8a8d');
+    breakCombo();
+    return false;
+  }
+  if (S.energy < TOOLS[id].cost) { Sound.play('poor'); floatText(screen, '⚡ 能量不足', '#ffb030'); return false; }
+  S.energy -= TOOLS[id].cost;
+  solve(p, screen);
+  addCombo();
+  return true;
+}
+
+/* ---------- 連擊獎勵：連續答對 → 補能量（第 2 連擊起每次 +3，最多 +30） ---------- */
+const comboBonus = n => Math.min(30, Math.max(0, (n - 1) * 3));
+function addCombo() {
+  S.combo++;
+  S.bestCombo = Math.max(S.bestCombo, S.combo);
+  const bonus = comboBonus(S.combo);
+  if (bonus > 0) {
+    S.energy = Math.min(MAX_ENERGY, S.energy + bonus);
+    S.comboEnergy += bonus;
+    comboPop(`🔥 連擊 x${S.combo}！<small>⚡ +${bonus}${bonus === 30 ? '（MAX）' : ''}</small>`);
+    Sound.play('combo', S.combo);
+  }
+}
+function breakCombo() {
+  if (S.combo >= 2) { comboPop(`連擊中斷… x${S.combo}`, true); Sound.play('comboBreak'); }
+  S.combo = 0;
+}
+function comboPop(html, broken = false) {
+  document.querySelectorAll('.comboPop').forEach(e => e.remove());
+  const d = document.createElement('div');
+  d.className = 'comboPop' + (broken ? ' broken' : '');
+  d.innerHTML = html;
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 1300);
+}
+
+// 按下方按鈕（或鍵盤 1–4）：有鎖定就直接解決，沒鎖定就切換成「點擊模式」
+function onToolTap(id) {
+  if (!S.running || S.paused) return;
+  if (S.locked) applyTool(id, S.locked);
+  else setBrush(S.tool === id ? null : id);
+}
+
+function solve(p, screen) {
+  problemGroup.remove(p.root);
+  problems = problems.filter(q => q !== p);
+  if (hovered === p) hovered = null;
+  const gain = 10 + S.level * 3;
+  Sound.play('solve');
+  S.score += gain; S.cleaned++;
+  S.health = Math.min(100, S.health + 4);
+  burst(p.pos, { ocean: 0x4fc3f7, deforest: 0x76ff03, glacier: 0xe1f5fe, toxic: 0xb2ff59 }[p.type] || 0xffd54f);
+  floatText(screen, `+${gain} ⭐`, '#7dffa8');
+
+  if (p.type === 'deforest') {
+    for (let i = 0; i < 3; i++) { addTree(p.lat + rnd(-1.2, 1.2), p.lon + rnd(-1.2, 1.2), i * 120); S.trees++; }
+  } else if (p.type === 'glacier') {
+    addGood(MODELS.iceBack(), p.lat, p.lon);
+  } else if (p.type === 'toxic') {
+    addGood(MODELS.cleanPond(), p.lat, p.lon);
+  } else if (p.type === 'factory') {
+    const g = MODELS.greenPower(); addGood(g, p.lat, p.lon); spinners.push(g.userData.spinner); S.power++;
+  }
+
+  // 解決的是鎖定目標 → 自動鎖定最近的下一個
+  if (S.locked === p) {
+    S.locked = null;
+    reticle.removeFromParent();
+    const next = problems.slice().sort((a, b) => a.pos.distanceTo(p.pos) - b.pos.distanceTo(p.pos))[0];
+    if (next) lock(next); else { updateLockUI(); news('🎉 目前的破壞都清光了！'); }
+  }
+}
+
+function addGood(obj, lat, lon, delay = 0) {
+  const holder = new THREE.Group();
+  placeOnGlobe(holder, lat, lon);
+  holder.add(obj);
+  holder.scale.setScalar(0.001);
+  goodGroup.add(holder);
+  pops.push({ obj: holder, born: performance.now() + delay });
+  while (goodGroup.children.length > 40) {           // 太多就移除最舊的
+    const old = goodGroup.children[0];
+    goodGroup.remove(old);
+    old.traverse(o => { const i = spinners.indexOf(o); if (i >= 0) spinners.splice(i, 1); });
+    pops = pops.filter(p => p.obj !== old);
+  }
+}
+function freezeStatic(holder) {                      // 不會再動的東西：不用每幀重算位置
+  holder.traverse(o => { if (!spinners.includes(o)) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
+}
+
+function plantTreeAt(point, screen) {
+  const n = point.clone().normalize();
+  const lat = Math.asin(n.y) / D, lon = Math.atan2(-n.z, n.x) / D;
+  if (!isLand(lat, lon)) { floatText(screen, '樹不能種在海裡 🌊', '#ffffff'); return; }
+  if (S.energy < TOOLS.tree.cost) { Sound.play('poor'); floatText(screen, '⚡ 能量不足', '#ffb030'); return; }
+  S.energy -= TOOLS.tree.cost;
+  Sound.play('plant');
+  addTree(lat, lon);
+  S.trees++; S.score += 2;
+  floatText(screen, '🌱 +1 棵樹', '#7dffa8');
+}
+
+/* ---------- 特效 ---------- */
+const sparkGeo = new THREE.OctahedronGeometry(0.007);
+function burst(pos, color) {
+  const n = pos.clone().normalize();
+  for (let i = 0; i < 14; i++) {
+    const m = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color, transparent: true }));
+    m.position.copy(pos).addScaledVector(n, 0.02);
+    const v = new THREE.Vector3().randomDirection().multiplyScalar(0.12).addScaledVector(n, 0.18);
+    particles.push({ m, v, life: 0.8 });
+    scene.add(m);
+  }
+}
+function floatText([x, y], text, color) {
+  const d = document.createElement('div');
+  d.className = 'float'; d.textContent = text; d.style.color = color;
+  d.style.left = x + 'px'; d.style.top = (y - 30) + 'px';
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 1200);
+}
+let newsTimer;
+function news(text) {
+  const n = $('news'); n.textContent = text; n.classList.add('show');
+  clearTimeout(newsTimer); newsTimer = setTimeout(() => n.classList.remove('show'), 2800);
+}
+
+/* ---------- 相機飛行 ---------- */
+let fly = null;
+function flyTo(pos) {
+  const dist = THREE.MathUtils.clamp(camera.position.length(), 1.6, 2.4);
+  fly = { from: camera.position.clone(), to: pos.clone().normalize().multiplyScalar(dist), t: 0 };
+  controls.enabled = false;
+}
+const drainOf = p => PROBLEMS[p.type].drain * (1 + p.age / 30) * drainMul(S.level);
+function findWorst() {
+  if (!S.running) return;
+  if (!problems.length) { news('🎉 目前地球很乾淨！'); return; }
+  lock(problems.reduce((a, b) => drainOf(a) > drainOf(b) ? a : b));
+}
+
+/* ---------- 射線挑選 ---------- */
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+function pick(x, y) {
+  mouse.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hp = ray.ray.intersectSphere(EARTH_SPHERE, new THREE.Vector3());
+  const earthHit = hp ? { point: hp, distance: hp.distanceTo(ray.ray.origin) } : null;
+  const hits = ray.intersectObjects(problems.flatMap(q => [q.hit, q.badge]), false)
+    .filter(h => !earthHit || h.distance < earthHit.distance + 0.03);
+  let p = null;
+  if (hits.length) { let o = hits[0].object; while (o && !o.userData.problem) o = o.parent; p = o ? o.userData.problem : null; }
+  return { p, earthHit };
+}
+
+/* ================= UI：工具列（點按 + 拖曳） ================= */
+let drag = null;
+for (const [id, t] of Object.entries(TOOLS)) {
+  const b = document.createElement('div');
+  b.className = 'tool'; b.dataset.id = id;
+  b.innerHTML = `<span class="k">${t.key}</span><span class="e">${t.emoji}</span><span class="n">${t.name}</span><span class="c">⚡${t.cost}</span>`;
+  b.addEventListener('pointerdown', e => {
+    if (!S.running) return;
+    e.preventDefault();
+    drag = { id, x0: e.clientX, y0: e.clientY, active: false };
+    try { b.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  $('tools').appendChild(b);
+}
+const ghost = $('ghost');
+addEventListener('pointermove', e => {
+  $('cursor').style.left = e.clientX + 'px'; $('cursor').style.top = e.clientY + 'px';
+  if (!drag) return;
+  if (!drag.active && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 8) {
+    drag.active = true;
+    Sound.play('pickup');
+    ghost.textContent = TOOLS[drag.id].emoji;
+    ghost.style.display = 'flex';
+  }
+  if (!drag.active) return;
+  ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px';
+  const { p } = pick(e.clientX, e.clientY);
+  hovered = p;
+  ghost.classList.toggle('ok', !!p && PROBLEMS[p.type].tool === drag.id);
+  ghost.classList.toggle('bad', !!p && PROBLEMS[p.type].tool !== drag.id);
+});
+addEventListener('pointerup', e => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  ghost.style.display = 'none'; ghost.classList.remove('ok', 'bad');
+  hovered = null;
+  if (!d.active) { onToolTap(d.id); return; }          // 沒移動 = 點按
+  const screen = [e.clientX, e.clientY];
+  const { p, earthHit } = pick(e.clientX, e.clientY);
+  if (p) applyTool(d.id, p, screen);
+  else if (earthHit && d.id === 'tree') plantTreeAt(earthHit.point, screen);
+});
+addEventListener('pointercancel', () => { drag = null; ghost.style.display = 'none'; hovered = null; });
+
+// 點地球：點到破壞就鎖定（點擊模式下則直接使用工具）
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!S.running || S.paused || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+  const screen = [e.clientX, e.clientY];
+  const { p, earthHit } = pick(e.clientX, e.clientY);
+  if (p) { if (S.tool) applyTool(S.tool, p, screen); else lock(p, false); return; }
+  if (earthHit && S.tool === 'tree') return plantTreeAt(earthHit.point, screen);
+  if (earthHit && S.locked) return unlock();
+  if (earthHit) floatText(screen, '點有圖示的破壞來鎖定 🎯', '#ffffff');
+});
+
+$('findBtn').onclick = findWorst;
+
+/* ---------- 暫停 ---------- */
+function setPaused(p) {
+  if (!S.running || S.paused === p) return;
+  S.paused = p;
+  if (drag) { drag = null; ghost.style.display = 'none'; hovered = null; }
+  $('pause').classList.toggle('hidden', !p);
+  $('pauseBtn').textContent = p ? '▶️' : '⏸️';
+  resetHomeBtn();
+  if (p) {
+    $('pauseInfo').innerHTML = `⏱️ 本局時間 <b>${fmtTime(S.elapsed)}</b>・難度 <b>Lv.${S.level}</b>・⭐ <b>${S.score}</b><br><small style="opacity:.6">FPS ${Math.round(fps)}・畫質 ${Math.round(pixelRatio / MAX_PR * 100)}%</small>`;
+    $('pSfx').textContent = $('muteBtn').textContent + ' 音效';
+    Sound.suspend();                       // 音樂和音效原地凍結，繼續時從同一個地方接著播
+  } else {
+    Sound.resume();
+    Sound.play('resume');
+    clock.getDelta();                      // 不要把暫停的時間算進去
+  }
+}
+const togglePause = () => setPaused(!S.paused);
+$('pauseBtn').onclick = togglePause;
+$('resumeBtn').onclick = () => setPaused(false);
+$('restartBtn').onclick = () => { setPaused(false); startGame(); };
+
+/* ---------- 回到主畫面 ---------- */
+const introHTML = $('card').innerHTML;       // 記住一開始的「開始守護」畫面
+let homeArmed = false;
+function resetHomeBtn() {
+  homeArmed = false;
+  $('homeBtn').textContent = '🏠 回到主畫面';
+  $('homeBtn').style.background = '';
+}
+$('homeBtn').onclick = goHome;
+function goHome() {
+  S.paused = false;
+  $('pause').classList.add('hidden');
+  $('pauseBtn').textContent = '⏸️';
+  Sound.resume();
+  resetState();                               // 清掉地球上的破壞、樹、狀態（running 也會變回 false）
+  $('news').classList.remove('show');
+  $('danger').style.opacity = 0;
+  $('card').innerHTML = introHTML;
+  $('startBtn').onclick = startGame;
+  $('overlay').classList.remove('hidden');
+  resetHomeBtn();
+}
+$('pSfx').onclick = () => { toggleMute(); $('pSfx').textContent = $('muteBtn').textContent + ' 音效'; };
+// 切到別的分頁或縮小視窗時自動暫停
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
+addEventListener('keydown', e => {
+  if (!S.running) return;
+  if (e.key === 'Escape') { e.preventDefault(); togglePause(); return; }
+  if (S.paused) return;
+  const t = Object.entries(TOOLS).find(([, v]) => v.key === e.key);
+  if (t) onToolTap(t[0]);
+  if (e.key === 'm' || e.key === 'M') toggleMute();
+  if (e.code === 'Space') { e.preventDefault(); findWorst(); }
+});
+
+function startGame() {
+  resetState();
+  S.running = true;
+  $('overlay').classList.add('hidden');
+  spawnProblem(); spawnProblem();
+  Sound.init(); Sound.play('start');
+  news('🌍 計時開始！保護地球吧！');
+}
+$('startBtn').onclick = startGame;
+
+function toggleMute() {
+  const m = Sound.toggle();
+  $('muteBtn').textContent = m ? '🔇' : '🔊';
+}
+$('muteBtn').onclick = () => { Sound.init(); toggleMute(); };
+
+
+function gameOver() {
+  S.running = false; S.paused = false;
+  unlock(); setBrush(null);
+  Sound.play('gameOver');
+  // 最佳紀錄存在瀏覽器裡
+  let best = 0;
+  try { best = parseFloat(localStorage.getItem('ecoEarthBest')) || 0; } catch (_) {}
+  const isRecord = S.elapsed > best;
+  if (isRecord) { best = S.elapsed; try { localStorage.setItem('ecoEarthBest', best); } catch (_) {} Sound.play('record'); }
+  $('card').innerHTML = `<h1>😵 地球生病了…</h1>
+    <p style="text-align:center;font-size:18px">⏱️ 本局時間<br><b style="font-size:40px">${fmtTime(S.elapsed)}</b><br>
+    ${isRecord ? '<b style="color:#ff5a1a">🏆 新紀錄！</b>' : `🏆 最佳紀錄 ${fmtTime(best)}`}</p>
+    <p style="text-align:center">最高難度 <b>Lv.${S.level}</b>・最高連擊 <b>x${S.bestCombo}</b>（共補 ⚡${S.comboEnergy}）<br>
+    解決了 <b>${S.cleaned}</b> 個環境破壞，種了 <b>${S.trees}</b> 棵樹<br>
+    蓋了 <b>${S.power}</b> 座綠能電廠，得到 <b>${S.score}</b> ⭐</p>
+    <p style="text-align:center">現實中的地球也需要你：少用一次性塑膠、做好垃圾分類 💚</p>
+    <button id="startBtn">再守護一次！</button>`;
+  $('overlay').classList.remove('hidden');
+  $('startBtn').onclick = startGame;
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ================= 主迴圈 ================= */
+const HEALTHY = new THREE.Color(0xffffff), SICK = new THREE.Color(0x8a7a66);
+const SKY_OK = new THREE.Color(0.45, 0.75, 1.0), SKY_BAD = new THREE.Color(0.55, 0.38, 0.2);
+const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const easeOutElastic = t => t >= 1 ? 1 : Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * (2 * Math.PI) / 3) + 1;
+const clock = new THREE.Clock();
+let uiT = 0;
+const toolEls = [...document.querySelectorAll('.tool')];
+function setText(id, t) { const el = $(id); if (el._t !== t) { el._t = t; el.textContent = t; } }
+function setStyle(id, k, v) { const el = $(id); if (el.style[k] !== v) el.style[k] = v; }
+
+/* ---------- 自動畫質：每秒量一次 FPS，太低就降解析度，很順就慢慢調回來 ---------- */
+let fpsFrames = 0, fpsTime = 0, fps = 60, goodSecs = 0;
+function adaptQuality(dt) {
+  fpsFrames++; fpsTime += dt;
+  if (fpsTime < 1) return;
+  fps = fpsFrames / fpsTime; fpsFrames = 0; fpsTime = 0;
+  if (fps < 45 && pixelRatio > 0.75) { pixelRatio = Math.max(0.75, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); goodSecs = 0; }
+  else if (fps > 57 && pixelRatio < MAX_PR) { if (++goodSecs >= 4) { pixelRatio = Math.min(MAX_PR, pixelRatio + 0.25); renderer.setPixelRatio(pixelRatio); goodSecs = 0; } }
+  else goodSecs = 0;
+}
+
+resetState();
+
+renderer.setAnimationLoop(() => {
+  if (S.paused) { renderer.render(scene, camera); return; }   // 暫停時畫面凍結
+  const dt = Math.min(clock.getDelta(), 0.1), now = performance.now();
+  adaptQuality(dt);
+  updateClouds(dt, now);
+  updateTraffic(dt);
+  twinkleA.material.opacity = 0.5 + 0.4 * Math.sin(now * 0.0021);
+  twinkleB.material.opacity = 0.5 + 0.4 * Math.sin(now * 0.0017 + 2);
+
+  if (S.running) {
+    S.time += dt;
+    // 計時 & 難度升級
+    S.elapsed += dt;
+    const lv = 1 + Math.floor(S.elapsed / LEVEL_LEN);
+    if (lv > S.level) {
+      S.level = lv;
+      S.energy = Math.min(MAX_ENERGY, S.energy + 25);
+      news(`⚠️ 難度提升到 Lv.${lv}！污染越來越多了（⚡+25）`);
+      Sound.play('levelUp');
+      const t = $('lvTxt'); t.classList.remove('up'); void t.offsetWidth; t.classList.add('up');
+    }
+    S.spawnT -= dt;
+    if (S.spawnT <= 0) {
+      spawnProblem();
+      if (Math.random() < multiSpawnChance(S.level)) spawnProblem();
+      if (Math.random() < multiSpawnChance(S.level) / 3) spawnProblem();
+      S.spawnT = spawnInterval(S.level) * rnd(0.7, 1.3);
+    }
+    const drain = problems.reduce((s, p) => s + drainOf(p), 0);
+    const regen = Math.min(1.2, S.trees * 0.03 + S.power * 0.12);
+    S.health = Math.min(100, S.health + (regen - drain) * dt);
+    S.energy = Math.min(MAX_ENERGY, S.energy + (4 + S.power * 0.4) * dt);
+    for (const p of problems) p.age += dt;
+    // 健康低於 30% 時響警報
+    S.alarmT -= dt;
+    if (S.health < 30 && S.alarmT <= 0) { Sound.play('alarm'); S.alarmT = 1.4; }
+    if (S.health <= 0) { S.health = 0; gameOver(); }
+  }
+
+  // 破壞的動畫
+  for (const p of problems) {
+    const grow = Math.min(1.6, 1 + p.age / 40);
+    const born = Math.min(1, (S.time - p.born) / 0.6);
+    p.model.scale.setScalar(Math.max(0.001, easeOutElastic(born) * grow));
+    p.model.position.x = p.shake > 0 ? Math.sin(now * 0.06) * 0.006 : 0;
+    p.shake = Math.max(0, p.shake - dt);
+
+    const pulse = (now * 0.0015 + p.born) % 1;
+    p.ring.scale.setScalar(1 + pulse * 0.6);
+    p.ring.material.opacity = (1 - pulse) * (p.age > 20 ? 1 : 0.7);
+
+    const focus = (p === hovered ? 1.5 : 1) * (p === S.locked ? 1.25 : 1);
+    p.badge.scale.setScalar(0.065 * focus * Math.max(0.001, easeOutElastic(born)));
+    p.badge.position.y = 0.13 + Math.sin(now * 0.004 + p.born * 3) * 0.008;
+
+    const u = p.model.userData;
+    if (u.bob) u.bob.position.y = Math.sin(now * 0.004 + p.born) * 0.003;
+    if (u.flies) { u.flies.rotation.y += dt * 4; u.flies.position.y = 0.06 + Math.sin(now * 0.01) * 0.005; }
+    if (u.flames) u.flames.forEach(f => {
+      const k = Math.sin(now * 0.02 + f.userData.phase);
+      f.scale.set(1 - k * 0.12, 1 + k * 0.35, 1 - k * 0.12);
+    });
+    if (u.drops) u.drops.forEach(d => {
+      const t = (now * 0.0012 + d.userData.phase) % 1;
+      d.position.set(d.userData.x, 0.024 * (1 - t * t) + 0.003, d.userData.z);
+      d.scale.setScalar(t > 0.9 ? (1 - t) * 10 : 1);
+    });
+    if (u.puddle) u.puddle.scale.setScalar(1 + Math.sin(now * 0.003 + p.born) * 0.08);
+    if (u.pond) u.pond.material.color.setHSL(0.27, 1, 0.45 + Math.sin(now * 0.006) * 0.08);
+    if (u.bubbles) u.bubbles.forEach(b => {
+      const t = (now * 0.0009 + b.userData.phase) % 1;
+      b.position.set(b.userData.x, 0.003 + t * 0.024, b.userData.z);
+      b.scale.setScalar(0.4 + t * 0.9);
+      b.material.opacity = 1 - t;
+    });
+    if (u.puffs) u.puffs.forEach(pf => {
+      const t = (now * 0.0005 + pf.userData.offset) % 1;
+      pf.position.copy(pf.userData.base);
+      pf.position.x += t * 0.02; pf.position.y += t * 0.1;
+      pf.scale.setScalar(0.6 + t * 2.2);
+      pf.material.opacity = 0.95 * (1 - t);
+    });
+  }
+  reticle.rotation.z += dt * 1.5;
+  reticle.scale.setScalar(1 + Math.sin(now * 0.008) * 0.06);
+
+  for (const p of pops) p.obj.scale.setScalar(Math.max(0.001, easeOutElastic(Math.max(0, now - p.born) / 700)));
+  pops = pops.filter(p => { if (now - p.born < 800) return true; p.obj.scale.setScalar(1); freezeStatic(p.obj); return false; });
+  if (treePops.length) treePops = treePops.filter(i => {
+    const t = treeData[i]; if (!t) return false;
+    const k = Math.max(0, now - t.born) / 700;
+    setTreeMatrix(i, k >= 1 ? 1 : Math.max(0.001, easeOutElastic(k)));
+    return k < 1;
+  });
+  for (const s of spinners) s.rotation.z += dt * 3;
+  particles = particles.filter(p => {
+    p.life -= dt;
+    p.m.position.addScaledVector(p.v, dt);
+    p.m.rotation.x += dt * 8; p.m.rotation.y += dt * 6;
+    p.m.material.opacity = Math.max(0, p.life / 0.8);
+    if (p.life <= 0) { scene.remove(p.m); return false; }
+    return true;
+  });
+
+  const h = S.health / 100;
+  earthMat.color.lerpColors(SICK, HEALTHY, h);
+  atmoMat.uniforms.uColor.value.lerpColors(SKY_BAD, SKY_OK, h);
+  cloudMat.color.setScalar(0.6 + 0.4 * h);
+
+  if (fly) {
+    fly.t = Math.min(1, fly.t + dt / 0.9);
+    const e = easeInOut(fly.t);
+    const a = fly.from.clone().normalize(), b = fly.to.clone().normalize();
+    const q = new THREE.Quaternion().slerpQuaternions(new THREE.Quaternion(), new THREE.Quaternion().setFromUnitVectors(a, b), e);
+    const len = THREE.MathUtils.lerp(fly.from.length(), fly.to.length(), e) + Math.sin(Math.PI * e) * 0.5;
+    camera.position.copy(a.applyQuaternion(q).multiplyScalar(len));
+    camera.lookAt(0, 0, 0);
+    if (fly.t === 1) { fly = null; controls.enabled = true; }
+  } else controls.update();
+
+  uiT += dt;
+  if (uiT > 0.1) {
+    uiT = 0;
+    setStyle('hpBar', 'width', S.health.toFixed(1) + '%');
+    setStyle('hpBar', 'background', h > 0.6 ? 'var(--green)' : h > 0.3 ? '#ffb030' : 'var(--red)');
+    setText('face', h > 0.8 ? '😊' : h > 0.6 ? '🙂' : h > 0.4 ? '😐' : h > 0.2 ? '😟' : '🤢');
+    setStyle('enBar', 'width', (S.energy / MAX_ENERGY * 100).toFixed(1) + '%');
+    setText('enTxt', String(Math.floor(S.energy)));
+    setText('timerTxt', fmtTime(S.elapsed));
+    setText('comboTxt', `🔥 連擊 ${S.combo}`);
+    $('comboTxt').classList.toggle('hot', S.combo >= 5);
+    setText('lvTxt', `Lv.${S.level}`);
+    setStyle('lvBar', 'width', ((S.elapsed % LEVEL_LEN) / LEVEL_LEN * 100).toFixed(1) + '%');
+    setText('scoreTxt', `⭐ ${S.score}`);
+    setText('greenTxt', `🌳 ${S.trees}　🌬️ ${S.power}`);
+    setText('findBtn', `🔍 找問題 (${problems.length})`);
+    $('findBtn').classList.toggle('alert', problems.length >= 5);
+    for (const b of toolEls) b.classList.toggle('poor', S.energy < TOOLS[b.dataset.id].cost);
+    setStyle('danger', 'opacity', String(S.running && h < 0.4 ? ((0.4 - h) / 0.4 * (0.7 + 0.3 * Math.sin(now * 0.008))).toFixed(2) : 0));
+  }
+
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
